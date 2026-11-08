@@ -10,7 +10,7 @@ import { LoginPage } from './components/LoginPage';
 import type { ChatSession, Message, User } from './types';
 import { streamChatMessage, DEFAULT_API_ENDPOINT } from './services/api';
 import { playSereneChime } from './services/sound';
-import { getStoredUser, clearStoredUser } from './services/auth';
+import { getStoredUser, clearStoredUser, subscribeAuthError } from './services/auth';
 import {
   fetchUserSessions,
   saveSession,
@@ -135,6 +135,23 @@ export const App: React.FC = () => {
     }
   }, []);
 
+  // Listen to 401/403 auth errors from session endpoints and safely log out
+  useEffect(() => {
+    const unsubscribe = subscribeAuthError((status, message) => {
+      console.warn(`Authentication error detected (${status}): ${message}. Logging out.`);
+      handleLogout();
+    });
+    return unsubscribe;
+  }, [handleLogout]);
+
+  // Ensure active user in state has a valid authentication token
+  useEffect(() => {
+    if (user && (!user.token || !user.token.trim())) {
+      console.warn('Stored user session has no authorization token. Forcing logout to re-authenticate.');
+      handleLogout();
+    }
+  }, [user, handleLogout]);
+
   useEffect(() => {
     const handlePopState = () => {
       if (typeof window !== 'undefined') {
@@ -166,12 +183,12 @@ export const App: React.FC = () => {
 
   // Load chat sessions from Neon database for the authenticated user
   useEffect(() => {
-    if (!user?.email) return;
+    if (!user?.email || !user?.token) return;
 
     let isMounted = true;
     setIsLoadingSessions(true);
 
-    fetchUserSessions(user.email, apiEndpoint)
+    fetchUserSessions(user.email, apiEndpoint, user.token)
       .then(async (dbSessions) => {
         if (!isMounted) return;
 
@@ -201,7 +218,8 @@ export const App: React.FC = () => {
                 const migrated = await syncLocalSessionsToDb(
                   user.email,
                   meaningfulSessions,
-                  apiEndpoint
+                  apiEndpoint,
+                  user.token
                 );
                 if (isMounted && migrated && migrated.length > 0) {
                   setSessions(migrated);
@@ -232,7 +250,7 @@ export const App: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [user?.email, apiEndpoint]);
+  }, [user?.email, user?.token, apiEndpoint]);
 
   // Save active session ID to localStorage
   useEffect(() => {
@@ -331,23 +349,23 @@ export const App: React.FC = () => {
       return filtered;
     });
 
-    if (user?.email) {
-      deleteSession(user.email, id, apiEndpoint).catch(err => {
+    if (user?.email && user?.token) {
+      deleteSession(user.email, id, apiEndpoint, user.token).catch(err => {
         console.error('Failed to delete session from database:', err);
       });
     }
-  }, [activeSessionId, user?.email, apiEndpoint]);
+  }, [activeSessionId, user?.email, user?.token, apiEndpoint]);
 
   // Rename a chat session
   const handleRenameSession = useCallback((id: string, newTitle: string) => {
     setSessions(prev => prev.map(s => s.id === id ? { ...s, title: newTitle } : s));
 
-    if (user?.email) {
-      updateSessionTitle(user.email, id, newTitle, apiEndpoint).catch(err => {
+    if (user?.email && user?.token) {
+      updateSessionTitle(user.email, id, newTitle, apiEndpoint, user.token).catch(err => {
         console.error('Failed to update session title in database:', err);
       });
     }
-  }, [user?.email, apiEndpoint]);
+  }, [user?.email, user?.token, apiEndpoint]);
 
   // Clear all chats
   const handleClearAll = useCallback(() => {
@@ -359,12 +377,12 @@ export const App: React.FC = () => {
     setSessions([fresh]);
     setActiveSessionId(fresh.id);
 
-    if (user?.email) {
-      clearAllSessions(user.email, apiEndpoint).catch(err => {
+    if (user?.email && user?.token) {
+      clearAllSessions(user.email, apiEndpoint, user.token).catch(err => {
         console.error('Failed to clear sessions in database:', err);
       });
     }
-  }, [isStreaming, user?.email, apiEndpoint]);
+  }, [isStreaming, user?.email, user?.token, apiEndpoint]);
 
   // Reset context ID to null in the active session
   const handleResetResponseId = useCallback(() => {
@@ -527,8 +545,8 @@ export const App: React.FC = () => {
           return s;
         });
 
-        if (sessionToPersist && user?.email) {
-          saveSession(user.email, sessionToPersist, apiEndpoint).catch(err => {
+        if (sessionToPersist && user?.email && user?.token) {
+          saveSession(user.email, sessionToPersist, apiEndpoint, user.token).catch(err => {
             console.error('Failed to save chat session to database:', err);
           });
         }
@@ -573,8 +591,8 @@ export const App: React.FC = () => {
             return s;
           });
 
-          if (errorSessionToPersist && user?.email) {
-            saveSession(user.email, errorSessionToPersist, apiEndpoint).catch(dbErr => {
+          if (errorSessionToPersist && user?.email && user?.token) {
+            saveSession(user.email, errorSessionToPersist, apiEndpoint, user.token).catch(dbErr => {
               console.error('Failed to save session error to database:', dbErr);
             });
           }
@@ -623,6 +641,7 @@ export const App: React.FC = () => {
         onLoginSuccess={handleLoginSuccess}
         onBackToApp={user ? navigateToChat : undefined}
         theme={theme}
+        apiEndpoint={apiEndpoint}
       />
     );
   }

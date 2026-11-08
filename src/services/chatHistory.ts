@@ -1,6 +1,6 @@
 import type { ChatSession, Message } from '../types';
 import { DEFAULT_API_ENDPOINT } from './api';
-import { getAuthHeader } from './auth';
+import { getAuthHeader, notifyAuthError } from './auth';
 
 export const PROXY_SESSIONS_ENDPOINT = '/sessions';
 
@@ -15,14 +15,48 @@ export function getBaseApiUrl(customEndpoint?: string): string {
 }
 
 /**
+ * Ensures a valid Bearer token is present before executing database API calls.
+ */
+function requireAuthHeader(token?: string): Record<string, string> {
+  const authHeader = getAuthHeader(token);
+  if (!authHeader.Authorization) {
+    notifyAuthError(401, 'Authentication required: No Bearer token available. Please sign in.');
+    throw new Error('Authentication required: No Bearer token available. Please sign in again.');
+  }
+  return authHeader;
+}
+
+/**
+ * Extracts descriptive error message and notifies auth listeners if 401 or 403.
+ */
+async function handleResponseError(response: Response, defaultPrefix: string): Promise<never> {
+  let errorDetail = '';
+  try {
+    const errorData = await response.json();
+    errorDetail = errorData?.detail || errorData?.message || '';
+  } catch {
+    errorDetail = await response.text().catch(() => '');
+  }
+
+  if (response.status === 401 || response.status === 403) {
+    notifyAuthError(response.status, errorDetail || 'Authentication failed');
+  }
+
+  throw new Error(`${defaultPrefix} (${response.status}): ${errorDetail || response.statusText}`);
+}
+
+/**
  * Fetches all chat sessions and their messages for a specific user from the database.
  */
 export async function fetchUserSessions(
   userEmail: string,
-  customEndpoint?: string
+  customEndpoint?: string,
+  token?: string
 ): Promise<ChatSession[]> {
   const baseUrl = getBaseApiUrl(customEndpoint);
-  const targetUrl = `${baseUrl}/sessions?user_email=${encodeURIComponent(userEmail)}`;
+  const cleanEmail = userEmail.trim().toLowerCase();
+  const targetUrl = `${baseUrl}/sessions?user_email=${encodeURIComponent(cleanEmail)}`;
+  const authHeader = requireAuthHeader(token);
 
   let response: Response;
 
@@ -31,7 +65,7 @@ export async function fetchUserSessions(
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
-        ...getAuthHeader(),
+        ...authHeader,
       },
     });
   } catch (err: unknown) {
@@ -43,11 +77,11 @@ export async function fetchUserSessions(
 
     if (isNetworkOrCorsError) {
       console.warn('Direct fetch failed. Falling back to Vite proxy for /sessions');
-      response = await fetch(`${PROXY_SESSIONS_ENDPOINT}?user_email=${encodeURIComponent(userEmail)}`, {
+      response = await fetch(`${PROXY_SESSIONS_ENDPOINT}?user_email=${encodeURIComponent(cleanEmail)}`, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
-          ...getAuthHeader(),
+          ...authHeader,
         },
       });
     } else {
@@ -56,8 +90,7 @@ export async function fetchUserSessions(
   }
 
   if (!response.ok) {
-    const errorText = await response.text().catch(() => '');
-    throw new Error(`Failed to load sessions: ${response.status} ${errorText}`);
+    return await handleResponseError(response, 'Failed to load sessions');
   }
 
   const data = await response.json();
@@ -73,12 +106,15 @@ export async function fetchUserSessions(
 export async function saveSession(
   userEmail: string,
   session: ChatSession,
-  customEndpoint?: string
+  customEndpoint?: string,
+  token?: string
 ): Promise<ChatSession> {
   const baseUrl = getBaseApiUrl(customEndpoint);
+  const cleanEmail = userEmail.trim().toLowerCase();
   const targetUrl = `${baseUrl}/sessions/${encodeURIComponent(session.id)}`;
+  const authHeader = requireAuthHeader(token);
   const payload = {
-    user_email: userEmail,
+    user_email: cleanEmail,
     session,
   };
 
@@ -89,7 +125,7 @@ export async function saveSession(
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
-        ...getAuthHeader(),
+        ...authHeader,
       },
       body: JSON.stringify(payload),
     });
@@ -105,7 +141,7 @@ export async function saveSession(
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
-          ...getAuthHeader(),
+          ...authHeader,
         },
         body: JSON.stringify(payload),
       });
@@ -115,8 +151,7 @@ export async function saveSession(
   }
 
   if (!response.ok) {
-    const errorText = await response.text().catch(() => '');
-    throw new Error(`Failed to save session: ${response.status} ${errorText}`);
+    return await handleResponseError(response, 'Failed to save session');
   }
 
   return response.json();
@@ -129,12 +164,15 @@ export async function saveMessage(
   userEmail: string,
   sessionId: string,
   message: Message,
-  customEndpoint?: string
+  customEndpoint?: string,
+  token?: string
 ): Promise<Message> {
   const baseUrl = getBaseApiUrl(customEndpoint);
+  const cleanEmail = userEmail.trim().toLowerCase();
   const targetUrl = `${baseUrl}/sessions/${encodeURIComponent(sessionId)}/messages`;
+  const authHeader = requireAuthHeader(token);
   const payload = {
-    user_email: userEmail,
+    user_email: cleanEmail,
     message,
   };
 
@@ -145,7 +183,7 @@ export async function saveMessage(
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        ...getAuthHeader(),
+        ...authHeader,
       },
       body: JSON.stringify(payload),
     });
@@ -161,7 +199,7 @@ export async function saveMessage(
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...getAuthHeader(),
+          ...authHeader,
         },
         body: JSON.stringify(payload),
       });
@@ -171,8 +209,7 @@ export async function saveMessage(
   }
 
   if (!response.ok) {
-    const errorText = await response.text().catch(() => '');
-    throw new Error(`Failed to save message: ${response.status} ${errorText}`);
+    return await handleResponseError(response, 'Failed to save message');
   }
 
   return response.json();
@@ -185,12 +222,15 @@ export async function updateSessionTitle(
   userEmail: string,
   sessionId: string,
   title: string,
-  customEndpoint?: string
+  customEndpoint?: string,
+  token?: string
 ): Promise<void> {
   const baseUrl = getBaseApiUrl(customEndpoint);
+  const cleanEmail = userEmail.trim().toLowerCase();
   const targetUrl = `${baseUrl}/sessions/${encodeURIComponent(sessionId)}`;
+  const authHeader = requireAuthHeader(token);
   const payload = {
-    user_email: userEmail,
+    user_email: cleanEmail,
     title,
   };
 
@@ -201,7 +241,7 @@ export async function updateSessionTitle(
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
-        ...getAuthHeader(),
+        ...authHeader,
       },
       body: JSON.stringify(payload),
     });
@@ -217,7 +257,7 @@ export async function updateSessionTitle(
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
-          ...getAuthHeader(),
+          ...authHeader,
         },
         body: JSON.stringify(payload),
       });
@@ -227,8 +267,7 @@ export async function updateSessionTitle(
   }
 
   if (!response.ok) {
-    const errorText = await response.text().catch(() => '');
-    throw new Error(`Failed to update session title: ${response.status} ${errorText}`);
+    return await handleResponseError(response, 'Failed to update session title');
   }
 }
 
@@ -238,10 +277,13 @@ export async function updateSessionTitle(
 export async function deleteSession(
   userEmail: string,
   sessionId: string,
-  customEndpoint?: string
+  customEndpoint?: string,
+  token?: string
 ): Promise<void> {
   const baseUrl = getBaseApiUrl(customEndpoint);
-  const targetUrl = `${baseUrl}/sessions/${encodeURIComponent(sessionId)}?user_email=${encodeURIComponent(userEmail)}`;
+  const cleanEmail = userEmail.trim().toLowerCase();
+  const targetUrl = `${baseUrl}/sessions/${encodeURIComponent(sessionId)}?user_email=${encodeURIComponent(cleanEmail)}`;
+  const authHeader = requireAuthHeader(token);
 
   let response: Response;
 
@@ -249,7 +291,7 @@ export async function deleteSession(
     response = await fetch(targetUrl, {
       method: 'DELETE',
       headers: {
-        ...getAuthHeader(),
+        ...authHeader,
       },
     });
   } catch (err: unknown) {
@@ -261,11 +303,11 @@ export async function deleteSession(
 
     if (isNetworkOrCorsError) {
       response = await fetch(
-        `${PROXY_SESSIONS_ENDPOINT}/${encodeURIComponent(sessionId)}?user_email=${encodeURIComponent(userEmail)}`,
+        `${PROXY_SESSIONS_ENDPOINT}/${encodeURIComponent(sessionId)}?user_email=${encodeURIComponent(cleanEmail)}`,
         {
           method: 'DELETE',
           headers: {
-            ...getAuthHeader(),
+            ...authHeader,
           },
         }
       );
@@ -275,8 +317,7 @@ export async function deleteSession(
   }
 
   if (!response.ok) {
-    const errorText = await response.text().catch(() => '');
-    throw new Error(`Failed to delete session: ${response.status} ${errorText}`);
+    return await handleResponseError(response, 'Failed to delete session');
   }
 }
 
@@ -285,10 +326,13 @@ export async function deleteSession(
  */
 export async function clearAllSessions(
   userEmail: string,
-  customEndpoint?: string
+  customEndpoint?: string,
+  token?: string
 ): Promise<void> {
   const baseUrl = getBaseApiUrl(customEndpoint);
-  const targetUrl = `${baseUrl}/sessions?user_email=${encodeURIComponent(userEmail)}`;
+  const cleanEmail = userEmail.trim().toLowerCase();
+  const targetUrl = `${baseUrl}/sessions?user_email=${encodeURIComponent(cleanEmail)}`;
+  const authHeader = requireAuthHeader(token);
 
   let response: Response;
 
@@ -296,7 +340,7 @@ export async function clearAllSessions(
     response = await fetch(targetUrl, {
       method: 'DELETE',
       headers: {
-        ...getAuthHeader(),
+        ...authHeader,
       },
     });
   } catch (err: unknown) {
@@ -307,10 +351,10 @@ export async function clearAllSessions(
         targetUrl.includes('gitagptapi.vercel.app'));
 
     if (isNetworkOrCorsError) {
-      response = await fetch(`${PROXY_SESSIONS_ENDPOINT}?user_email=${encodeURIComponent(userEmail)}`, {
+      response = await fetch(`${PROXY_SESSIONS_ENDPOINT}?user_email=${encodeURIComponent(cleanEmail)}`, {
         method: 'DELETE',
         headers: {
-          ...getAuthHeader(),
+          ...authHeader,
         },
       });
     } else {
@@ -319,8 +363,7 @@ export async function clearAllSessions(
   }
 
   if (!response.ok) {
-    const errorText = await response.text().catch(() => '');
-    throw new Error(`Failed to clear all sessions: ${response.status} ${errorText}`);
+    return await handleResponseError(response, 'Failed to clear all sessions');
   }
 }
 
@@ -330,12 +373,15 @@ export async function clearAllSessions(
 export async function syncLocalSessionsToDb(
   userEmail: string,
   sessions: ChatSession[],
-  customEndpoint?: string
+  customEndpoint?: string,
+  token?: string
 ): Promise<ChatSession[]> {
   const baseUrl = getBaseApiUrl(customEndpoint);
+  const cleanEmail = userEmail.trim().toLowerCase();
   const targetUrl = `${baseUrl}/sessions/sync`;
+  const authHeader = requireAuthHeader(token);
   const payload = {
-    user_email: userEmail,
+    user_email: cleanEmail,
     sessions,
   };
 
@@ -346,7 +392,7 @@ export async function syncLocalSessionsToDb(
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        ...getAuthHeader(),
+        ...authHeader,
       },
       body: JSON.stringify(payload),
     });
@@ -362,7 +408,7 @@ export async function syncLocalSessionsToDb(
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...getAuthHeader(),
+          ...authHeader,
         },
         body: JSON.stringify(payload),
       });
@@ -372,8 +418,7 @@ export async function syncLocalSessionsToDb(
   }
 
   if (!response.ok) {
-    const errorText = await response.text().catch(() => '');
-    throw new Error(`Failed to sync sessions: ${response.status} ${errorText}`);
+    return await handleResponseError(response, 'Failed to sync sessions');
   }
 
   return response.json();

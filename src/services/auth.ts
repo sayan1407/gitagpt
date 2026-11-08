@@ -11,15 +11,31 @@ export const PROXY_AUTH_CALLBACK_ENDPOINT = '/auth/google/callback';
 export const STORAGE_KEY_USER = 'gitagpt_auth_user_v1';
 
 /**
+ * Derives the auth callback endpoint URL corresponding to the given chat apiEndpoint.
+ */
+export function getAuthCallbackUrl(customEndpoint?: string): string {
+  if (customEndpoint && customEndpoint.trim()) {
+    const trimmed = customEndpoint.trim();
+    if (trimmed.startsWith('/')) {
+      return PROXY_AUTH_CALLBACK_ENDPOINT;
+    }
+    const base = trimmed.replace(/\/chat\/?$/i, '').replace(/\/+$/, '');
+    return `${base}/auth/google/callback`;
+  }
+  return DEFAULT_AUTH_CALLBACK_ENDPOINT;
+}
+
+/**
  * Calls the backend to store user info using the Google authorization code.
- * Sends authorization code securely in the POST JSON body (preventing query parameter leakage).
+ * Sends authorization code and redirect_uri securely in the POST JSON body.
  */
 export async function authenticateWithGoogleCode(
   code: string,
-  customEndpoint?: string
+  customEndpoint?: string,
+  redirectUri: string = 'postmessage'
 ): Promise<GoogleAuthResponse> {
   const baseEndpoint = (customEndpoint?.trim() || DEFAULT_AUTH_CALLBACK_ENDPOINT).trim();
-  const payload = JSON.stringify({ code });
+  const payload = JSON.stringify({ code, redirect_uri: redirectUri });
 
   let response: Response;
 
@@ -81,23 +97,34 @@ export async function authenticateWithGoogleCode(
 }
 
 /**
- * Returns Authorization header with Bearer token if user is authenticated.
+ * Returns Authorization header with Bearer token if token is provided or stored.
  */
-export function getAuthHeader(): Record<string, string> {
-  const user = getStoredUser();
-  if (user?.token) {
-    return { Authorization: `Bearer ${user.token}` };
+export function getAuthHeader(token?: string): Record<string, string> {
+  const effectiveToken = token?.trim() || getStoredUser()?.token?.trim();
+  if (effectiveToken) {
+    return { Authorization: `Bearer ${effectiveToken}` };
   }
   return {};
 }
 
+/**
+ * Retrieves stored user from localStorage, validating that a valid auth token is present.
+ * If user data exists without an authentication token (e.g. from an older version),
+ * it is cleared to prevent persistent 401 Unauthorized API failures.
+ */
 export function getStoredUser(): User | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY_USER);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed.email === 'string') {
-        return parsed as User;
+        if (typeof parsed.token === 'string' && parsed.token.trim().length > 0) {
+          return parsed as User;
+        }
+        // Stored user has no token (e.g. legacy session before JWT auth was introduced).
+        // Clear it so user can re-authenticate cleanly.
+        console.warn('Stored user session has no authorization token. Clearing invalid session.');
+        localStorage.removeItem(STORAGE_KEY_USER);
       }
     }
   } catch (e) {
@@ -121,3 +148,27 @@ export function clearStoredUser(): void {
     console.error('Failed to clear stored user', e);
   }
 }
+
+/**
+ * Event-based notification for authentication errors (HTTP 401/403) across services.
+ */
+export type AuthErrorListener = (status: number, message: string) => void;
+const authErrorListeners = new Set<AuthErrorListener>();
+
+export function subscribeAuthError(listener: AuthErrorListener): () => void {
+  authErrorListeners.add(listener);
+  return () => {
+    authErrorListeners.delete(listener);
+  };
+}
+
+export function notifyAuthError(status: number, message: string): void {
+  authErrorListeners.forEach((listener) => {
+    try {
+      listener(status, message);
+    } catch (e) {
+      console.error('Error in auth error listener:', e);
+    }
+  });
+}
+

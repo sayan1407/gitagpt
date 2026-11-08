@@ -9,18 +9,20 @@ import {
   ShieldCheck, 
   KeyRound
 } from 'lucide-react';
-import { authenticateWithGoogleCode, setStoredUser } from '../services/auth';
+import { authenticateWithGoogleCode, setStoredUser, getAuthCallbackUrl } from '../services/auth';
 import type { User } from '../types';
 
 interface LoginPageProps {
   onLoginSuccess: (user: User) => void;
   onBackToApp?: () => void;
   theme?: 'dark' | 'light';
+  apiEndpoint?: string;
 }
 
 export const LoginPage: React.FC<LoginPageProps> = ({
   onLoginSuccess,
   onBackToApp,
+  apiEndpoint,
 }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,12 +37,16 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     setError(null);
 
     try {
-      // Calls POST https://gitagptapi.vercel.app/auth/google/callback with body { code }
-      const authData = await authenticateWithGoogleCode(code);
+      const authEndpoint = getAuthCallbackUrl(apiEndpoint);
+      const authData = await authenticateWithGoogleCode(code, authEndpoint);
+      const userToken = authData.access_token || authData.token;
+      if (!userToken) {
+        throw new Error('Authentication succeeded but server returned no access token.');
+      }
       const user: User = {
         username: authData.username,
         email: authData.email,
-        token: authData.access_token || authData.token,
+        token: userToken,
         isNewUser: authData.is_new_user,
       };
 
