@@ -193,10 +193,19 @@ export const App: React.FC = () => {
         if (!isMounted) return;
 
         if (dbSessions && dbSessions.length > 0) {
-          setSessions(dbSessions);
+          const sortedSessions = dbSessions.map((s) => ({
+            ...s,
+            messages: (s.messages || []).slice().sort((a, b) => {
+              if (a.orderIndex !== undefined && b.orderIndex !== undefined) {
+                return a.orderIndex - b.orderIndex;
+              }
+              return a.timestamp - b.timestamp;
+            }),
+          }));
+          setSessions(sortedSessions);
           setActiveSessionId((prevActive) => {
-            const exists = dbSessions.some((s) => s.id === prevActive);
-            return exists ? prevActive : dbSessions[0].id;
+            const exists = sortedSessions.some((s) => s.id === prevActive);
+            return exists ? prevActive : sortedSessions[0].id;
           });
           // Clear legacy localStorage sessions now that the database holds the history
           try {
@@ -222,8 +231,17 @@ export const App: React.FC = () => {
                   user.token
                 );
                 if (isMounted && migrated && migrated.length > 0) {
-                  setSessions(migrated);
-                  setActiveSessionId(migrated[0].id);
+                  const sortedMigrated = migrated.map((s) => ({
+                    ...s,
+                    messages: (s.messages || []).slice().sort((a, b) => {
+                      if (a.orderIndex !== undefined && b.orderIndex !== undefined) {
+                        return a.orderIndex - b.orderIndex;
+                      }
+                      return a.timestamp - b.timestamp;
+                    }),
+                  }));
+                  setSessions(sortedMigrated);
+                  setActiveSessionId(sortedMigrated[0].id);
                   localStorage.removeItem(STORAGE_KEY_SESSIONS);
                   return;
                 }
@@ -425,15 +443,25 @@ export const App: React.FC = () => {
 
     setInput('');
 
-    // Prepare message IDs
-    const userMessageId = `msg_user_${Date.now()}`;
-    const assistantMessageId = `msg_asst_${Date.now()}`;
+    // Prepare message IDs with random uniqueness to prevent collisions across concurrent users
+    const uniqueUser = typeof crypto !== 'undefined' && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+    const uniqueAsst = typeof crypto !== 'undefined' && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `${Date.now() + 1}_${Math.random().toString(36).substring(2, 9)}`;
+
+    const userMessageId = `msg_user_${uniqueUser}`;
+    const assistantMessageId = `msg_asst_${uniqueAsst}`;
+
+    const currentMessagesCount = activeSession.messages.length;
 
     const userMessage: Message = {
       id: userMessageId,
       role: 'user',
       content: messageContent,
       timestamp: Date.now(),
+      orderIndex: currentMessagesCount,
     };
 
     const initialAssistantMessage: Message = {
@@ -442,6 +470,7 @@ export const App: React.FC = () => {
       content: '',
       timestamp: Date.now(),
       isStreaming: true,
+      orderIndex: currentMessagesCount + 1,
     };
 
     // Update session title if first message

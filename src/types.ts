@@ -23,6 +23,7 @@ export interface Message {
   responseId?: string;
   isStreaming?: boolean;
   error?: boolean;
+  orderIndex?: number;
 }
 
 export interface ChatSession {
