@@ -454,23 +454,21 @@ export const App: React.FC = () => {
     const userMessageId = `msg_user_${uniqueUser}`;
     const assistantMessageId = `msg_asst_${uniqueAsst}`;
 
-    const currentMessagesCount = activeSession.messages.length;
+    const now = Date.now();
 
     const userMessage: Message = {
       id: userMessageId,
       role: 'user',
       content: messageContent,
-      timestamp: Date.now(),
-      orderIndex: currentMessagesCount,
+      timestamp: now,
     };
 
     const initialAssistantMessage: Message = {
       id: assistantMessageId,
       role: 'assistant',
       content: '',
-      timestamp: Date.now(),
+      timestamp: now + 1,
       isStreaming: true,
-      orderIndex: currentMessagesCount + 1,
     };
 
     // Update session title if first message
