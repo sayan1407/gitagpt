@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @layer base {
   :root {
     --font-heading: 'Cinzel', serif;
@@ -29,11 +31,19 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(217, 119, 6, 0.25);
+  background: rgba(180, 83, 9, 0.2);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
+  background: rgba(180, 83, 9, 0.4);
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(217, 119, 6, 0.25);
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
   background: rgba(217, 119, 6, 0.45);
 }
 
@@ -68,8 +78,12 @@
 }
 
 .prose-gita strong {
-  color: #f59e0b;
+  color: #854d0e;
   font-weight: 600;
+}
+
+.dark .prose-gita strong {
+  color: #fbbf24;
 }
 
 .prose-gita ul, .prose-gita ol {
@@ -83,13 +97,19 @@
 }
 
 .prose-gita blockquote {
-  border-left: 3px solid #d97706;
+  border-left: 3px solid #b45309;
   padding-left: 1rem;
   font-style: italic;
   margin: 0.75rem 0;
-  color: #fbbf24;
-  background: rgba(217, 119, 6, 0.08);
+  color: #382d1f;
+  background: rgba(180, 83, 9, 0.08);
   border-radius: 0 0.5rem 0.5rem 0;
   padding-top: 0.4rem;
   padding-bottom: 0.4rem;
+}
+
+.dark .prose-gita blockquote {
+  border-left: 3px solid #d97706;
+  color: #fde68a;
+  background: rgba(217, 119, 6, 0.08);
 }

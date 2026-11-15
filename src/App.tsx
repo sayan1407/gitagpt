@@ -305,7 +305,7 @@ export const App: React.FC = () => {
       localStorage.setItem(STORAGE_KEY_THEME, theme);
       if (theme === 'light') {
         document.documentElement.classList.remove('dark');
-        document.body.className = 'bg-[#f8f5ee] text-[#2c2621] antialiased selection:bg-[#f59e0b]/30 selection:text-[#b45309]';
+        document.body.className = 'bg-[#f7f4ec] text-[#2c251d] antialiased selection:bg-amber-200 selection:text-amber-900';
       } else {
         document.documentElement.classList.add('dark');
         document.body.className = 'bg-[#0f1115] text-[#ede8df] antialiased selection:bg-[#f59e0b]/30 selection:text-[#fbbf24]';
@@ -674,7 +674,7 @@ export const App: React.FC = () => {
   }
 
   return (
-    <div className={`flex h-screen w-screen overflow-hidden ${theme === 'light' ? 'bg-[#fcfaf6] text-[#24211d]' : 'bg-[#0f1115] text-[#ede8df]'}`}>
+    <div className="flex h-screen w-screen overflow-hidden bg-[#f7f4ec] text-[#2c251d] dark:bg-[#0f1115] dark:text-[#ede8df] transition-colors duration-200">
       {/* Sidebar for chat sessions, chapters, and history */}
       <Sidebar
         isOpen={sidebarOpen}
@@ -739,7 +739,7 @@ export const App: React.FC = () => {
         </div>
 
         {/* Fixed Bottom Input Area */}
-        <div className="sticky bottom-0 z-10 bg-gradient-to-t from-[#0f1115] via-[#0f1115]/95 to-transparent dark:from-[#0f1115] dark:via-[#0f1115]/95 dark:to-transparent pt-4">
+        <div className="sticky bottom-0 z-10 bg-gradient-to-t from-[#f7f4ec] via-[#f7f4ec]/95 to-transparent dark:from-[#0f1115] dark:via-[#0f1115]/95 dark:to-transparent pt-4 transition-colors duration-200">
           <InputBox
             input={input}
             setInput={setInput}

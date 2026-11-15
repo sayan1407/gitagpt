@@ -73,25 +73,25 @@ export const MessageItem: React.FC<MessageItemProps> = ({
       className={`group w-full py-5 px-3 md:px-6 transition-colors ${
         isUser
           ? 'bg-transparent'
-          : 'bg-neutral-900/40 dark:bg-[#14161b]/50 border-y border-amber-500/5'
+          : 'bg-[#f3efe6]/70 dark:bg-[#14161b]/50 border-y border-[#e5dec9]/70 dark:border-amber-500/5'
       }`}
     >
       <div className="max-w-3xl mx-auto flex gap-3.5 md:gap-5 items-start">
         {/* Avatar */}
         <div className="flex-shrink-0 mt-0.5">
           {isUser ? (
-            <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-neutral-700 to-neutral-600 flex items-center justify-center text-neutral-200 shadow-sm border border-neutral-600/40">
+            <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-stone-400 to-stone-500 text-white dark:from-neutral-700 dark:to-neutral-600 dark:text-neutral-200 flex items-center justify-center shadow-xs border border-stone-300 dark:border-neutral-600/40">
               <User className="w-4 h-4" />
             </div>
           ) : (
             <div className="relative">
-              <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-amber-600 via-amber-500 to-yellow-400 p-[1.5px] shadow-md shadow-amber-500/20 flex items-center justify-center">
-                <div className="w-full h-full rounded-full bg-[#181512] flex items-center justify-center text-amber-400 font-bold text-xs">
+              <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-amber-600 via-amber-500 to-yellow-400 p-[1.5px] shadow-sm shadow-amber-500/20 flex items-center justify-center">
+                <div className="w-full h-full rounded-full bg-[#fbf9f4] dark:bg-[#181512] flex items-center justify-center text-amber-700 dark:text-amber-400 font-bold text-xs">
                   ॐ
                 </div>
               </div>
               {message.isStreaming && (
-                <span className="absolute -bottom-1 -right-1 w-3 h-3 bg-amber-400 rounded-full animate-ping opacity-75" />
+                <span className="absolute -bottom-1 -right-1 w-3 h-3 bg-amber-500 dark:bg-amber-400 rounded-full animate-ping opacity-75" />
               )}
             </div>
           )}
@@ -101,15 +101,15 @@ export const MessageItem: React.FC<MessageItemProps> = ({
         <div className="flex-1 min-w-0 space-y-2">
           {/* Header row */}
           <div className="flex items-center gap-2">
-            <span className="font-medium text-xs text-neutral-300">
+            <span className="font-semibold text-xs text-stone-800 dark:text-neutral-300">
               {isUser ? 'You' : 'GitaGPT'}
             </span>
             {!isUser && (
-              <span className="text-[10px] text-amber-400/80 bg-amber-500/10 px-1.5 py-0.2 rounded font-serif">
+              <span className="text-[10px] text-amber-800 dark:text-amber-400/80 bg-amber-500/10 border border-amber-600/20 dark:border-amber-500/20 px-1.5 py-0.2 rounded font-serif">
                 Eternal Wisdom
               </span>
             )}
-            <span className="text-[10px] text-neutral-400 ml-auto">
+            <span className="text-[10px] text-stone-400 dark:text-neutral-400 ml-auto">
               {new Date(message.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </span>
           </div>
@@ -133,7 +133,7 @@ export const MessageItem: React.FC<MessageItemProps> = ({
               </div>
             </div>
           ) : (
-            <div className="text-sm text-neutral-200 leading-relaxed font-sans prose-gita overflow-x-auto break-words">
+            <div className="text-sm text-stone-800 dark:text-neutral-200 leading-relaxed font-sans prose-gita overflow-x-auto break-words">
               {isUser ? (
                 <p className="whitespace-pre-wrap">{message.content}</p>
               ) : (
@@ -142,17 +142,17 @@ export const MessageItem: React.FC<MessageItemProps> = ({
                     remarkPlugins={[remarkGfm]}
                     components={{
                       strong: ({ children }) => (
-                        <strong className="text-amber-400 font-semibold inline-flex items-center gap-1">
+                        <strong className="text-amber-800 dark:text-amber-400 font-semibold inline-flex items-center gap-1">
                           {children}
                         </strong>
                       ),
                       blockquote: ({ children }) => (
-                        <blockquote className="border-l-2 border-amber-500/60 bg-amber-500/5 px-3 py-2 rounded-r-lg my-2 italic text-amber-200/90 font-serif">
+                        <blockquote className="border-l-3 border-amber-600 dark:border-amber-500/60 bg-amber-500/8 dark:bg-amber-500/5 px-3 py-2 rounded-r-lg my-2 italic text-stone-800 dark:text-amber-200/90 font-serif">
                           {children}
                         </blockquote>
                       ),
                       code: ({ children }) => (
-                        <code className="bg-neutral-800 text-amber-300 text-xs px-1.5 py-0.5 rounded font-mono">
+                        <code className="bg-stone-200/80 dark:bg-neutral-800 text-amber-900 dark:text-amber-300 text-xs px-1.5 py-0.5 rounded font-mono">
                           {children}
                         </code>
                       ),
@@ -166,7 +166,7 @@ export const MessageItem: React.FC<MessageItemProps> = ({
 
                   {/* Pulsing indicator while streaming */}
                   {message.isStreaming && (
-                    <span className="inline-block w-2 h-4 bg-amber-400 ml-1 translate-y-0.5 animate-pulse rounded-sm" />
+                    <span className="inline-block w-2 h-4 bg-amber-600 dark:bg-amber-400 ml-1 translate-y-0.5 animate-pulse rounded-sm" />
                   )}
                 </>
               )}
@@ -175,17 +175,17 @@ export const MessageItem: React.FC<MessageItemProps> = ({
 
           {/* Action Bar for Assistant */}
           {!isUser && !message.error && message.content && (
-            <div className="flex flex-wrap items-center gap-2 pt-2 text-xs text-neutral-400">
+            <div className="flex flex-wrap items-center gap-2 pt-2 text-xs text-stone-500 dark:text-neutral-400">
               {/* Copy */}
               <button
                 onClick={handleCopy}
-                className="flex items-center gap-1 px-2 py-1 rounded-md hover:bg-neutral-800 text-neutral-400 hover:text-amber-300 transition-colors"
+                className="flex items-center gap-1 px-2 py-1 rounded-md hover:bg-stone-200/60 dark:hover:bg-neutral-800 text-stone-600 hover:text-amber-900 dark:text-neutral-400 dark:hover:text-amber-300 transition-colors"
                 title="Copy to clipboard"
               >
                 {copied ? (
                   <>
-                    <Check className="w-3.5 h-3.5 text-emerald-400" />
-                    <span className="text-[11px] text-emerald-400">Copied</span>
+                    <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <span className="text-[11px] text-emerald-600 dark:text-emerald-400">Copied</span>
                   </>
                 ) : (
                   <>
@@ -198,15 +198,17 @@ export const MessageItem: React.FC<MessageItemProps> = ({
               {/* Text to Speech */}
               <button
                 onClick={handleToggleSpeak}
-                className={`flex items-center gap-1 px-2 py-1 rounded-md hover:bg-neutral-800 transition-colors ${
-                  isSpeaking ? 'text-amber-400 bg-amber-500/10' : 'text-neutral-400 hover:text-amber-300'
+                className={`flex items-center gap-1 px-2 py-1 rounded-md hover:bg-stone-200/60 dark:hover:bg-neutral-800 transition-colors ${
+                  isSpeaking
+                    ? 'text-amber-700 bg-amber-500/15 dark:text-amber-400 dark:bg-amber-500/10'
+                    : 'text-stone-600 hover:text-amber-900 dark:text-neutral-400 dark:hover:text-amber-300'
                 }`}
                 title={isSpeaking ? "Stop listening" : "Listen to wisdom"}
               >
                 {isSpeaking ? (
                   <>
-                    <VolumeX className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
-                    <span className="text-[11px] text-amber-400">Stop</span>
+                    <VolumeX className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400 animate-pulse" />
+                    <span className="text-[11px] text-amber-700 dark:text-amber-400">Stop</span>
                   </>
                 ) : (
                   <>
