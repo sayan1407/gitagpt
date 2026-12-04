@@ -602,6 +602,14 @@ export const App: React.FC = () => {
                 updatedAt: Date.now(),
                 messages: s.messages.map(m => {
                   if (m.id === assistantMessageId) {
+                    if (errorMessage.includes("Guardrail validation")) {
+                      return {
+                        ...m,
+                        content: `Please ask questions related to Bhagavad Gita or personal guidance`,
+                        isStreaming: false,
+                        error: true,
+                      };
+                    }
                     return {
                       ...m,
                       content: `Could not retrieve wisdom: ${errorMessage}.`,
