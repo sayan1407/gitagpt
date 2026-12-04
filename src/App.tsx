@@ -604,7 +604,7 @@ export const App: React.FC = () => {
                   if (m.id === assistantMessageId) {
                     return {
                       ...m,
-                      content: `Could not retrieve wisdom: ${errorMessage}. Please check your backend connection at ${apiEndpoint}.`,
+                      content: `Could not retrieve wisdom: ${errorMessage}.`,
                       isStreaming: false,
                       error: true,
                     };
